@@ -20,7 +20,6 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddQuickGridEntityFrameworkAdapter();
-
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // Dodaj Identity
@@ -30,13 +29,13 @@ builder.Services.AddIdentity<User, IdentityRole>(options =>
     options.Password.RequireLowercase = false;
     options.Password.RequireUppercase = false;
     options.Password.RequireNonAlphanumeric = false;
-    options.Password.RequiredLength = 4; // Minimum 4 znaki (mo�esz zmieni�)
+    options.Password.RequiredLength = 4;
 })
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
 
 // Konfiguracja JWT
-var jwtKey = "TwojaBardzoBezpiecznaTajnaKlucz12345!"; // W prawdziwym projekcie daj to do appsettings.json
+var jwtKey = "TwojaBardzoBezpiecznaTajnaKlucz12345!";
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -54,6 +53,7 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddAuthorization();
+
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AuthStateService>();
 
@@ -62,19 +62,20 @@ builder.Services.AddDbContext<HodowcaDbContext>(options =>
 
 var app = builder.Build();
 
-// Tworzenie domy�lnego admina przy starcie
+// Tworzenie domyślnego admina i grup przy starcie
 using (var scope = app.Services.CreateScope())
 {
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+    var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-    // Tworzenie roli Admin je�li nie istnieje
+    // Tworzenie roli Admin jeśli nie istnieje
     if (!await roleManager.RoleExistsAsync("Admin"))
     {
         await roleManager.CreateAsync(new IdentityRole("Admin"));
     }
 
-    // Tworzenie domy�lnego admina je�li nie istnieje
+    // Tworzenie domyślnego admina jeśli nie istnieje
     var adminEmail = "admin@admin.com";
     if (await userManager.FindByEmailAsync(adminEmail) == null)
     {
@@ -89,6 +90,17 @@ using (var scope = app.Services.CreateScope())
         {
             await userManager.AddToRoleAsync(admin, "Admin");
         }
+    }
+
+    // NOWE: Tworzenie domyślnych grup jeśli nie istnieją
+    if (!context.Groups.Any())
+    {
+        context.Groups.AddRange(
+            new Group { Name = "Hodowca", Description = "Osoby zajmujące się hodowlą zwierząt" },
+            new Group { Name = "Weterynarz", Description = "Lekarze weterynarii" },
+            new Group { Name = "Stowarzyszenie", Description = "Członkowie stowarzyszenia" }
+        );
+        await context.SaveChangesAsync();
     }
 }
 

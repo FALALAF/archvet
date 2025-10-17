@@ -1,0 +1,25 @@
+﻿@page "/hodowca"
+@rendermode InteractiveServer
+@using BlazorApp1.Services
+
+<AuthorizeView RequireGroup="Hodowca">
+    <div class="container mt-5">
+        <h2>🐄 Panel Hodowcy</h2>
+        <p class="text-muted">Witaj w panelu dla hodowców!</p>
+
+        <div class="alert alert-success">
+            <h4>✅ Masz dostęp do tej strony!</h4>
+            <p>Należysz do grupy: <strong>Hodowca</strong></p>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5>Twoje zwierzęta</h5>
+            </div>
+            <div class="card-body">
+                <p>Tutaj będzie lista Twoich zwierząt...</p>
+                <button class="btn btn-primary">Dodaj zwierzę</button>
+            </div>
+        </div>
+    </div>
+</AuthorizeView>

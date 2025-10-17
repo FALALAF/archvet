@@ -1,5 +1,7 @@
-﻿using BlazorApp1.Models;
+﻿using BlazorApp1.Data;
+using BlazorApp1.Models;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -11,12 +13,17 @@ namespace BlazorApp1.Services
     {
         private readonly UserManager<User> _userManager;
         private readonly SignInManager<User> _signInManager;
+        private readonly ApplicationDbContext _context;
         private readonly string _jwtKey = "TwojaBardzoBezpiecznaTajnaKlucz12345!";
 
-        public AuthService(UserManager<User> userManager, SignInManager<User> signInManager)
+        public AuthService(
+            UserManager<User> userManager,
+            SignInManager<User> signInManager,
+            ApplicationDbContext context)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _context = context;
         }
 
         public async Task<(bool Success, string Message, string? Token)> LoginAsync(string email, string password)
@@ -61,13 +68,20 @@ namespace BlazorApp1.Services
             foreach (var user in users)
             {
                 var roles = await _userManager.GetRolesAsync(user);
+                var userGroups = await _context.UserGroups
+                    .Include(ug => ug.Group)
+                    .Where(ug => ug.UserId == user.Id)
+                    .Select(ug => ug.Group.Name)
+                    .ToListAsync();
+
                 userDtos.Add(new UserDto
                 {
                     Id = user.Id,
                     Email = user.Email!,
                     DisplayName = user.DisplayName ?? "",
                     CreatedAt = user.CreatedAt,
-                    IsAdmin = roles.Contains("Admin")
+                    IsAdmin = roles.Contains("Admin"),
+                    Groups = userGroups
                 });
             }
 
@@ -102,9 +116,57 @@ namespace BlazorApp1.Services
             return (false, string.Join(", ", result.Errors.Select(e => e.Description)));
         }
 
+        // NOWE METODY DLA GRUP
+        public async Task<List<Group>> GetAllGroupsAsync()
+        {
+            return await _context.Groups.ToListAsync();
+        }
+
+        public async Task<List<string>> GetUserGroupsAsync(string userId)
+        {
+            return await _context.UserGroups
+                .Include(ug => ug.Group)
+                .Where(ug => ug.UserId == userId)
+                .Select(ug => ug.Group.Name)
+                .ToListAsync();
+        }
+
+        public async Task<(bool Success, string Message)> AssignUserToGroupAsync(string userId, int groupId)
+        {
+            var userGroup = await _context.UserGroups
+                .FirstOrDefaultAsync(ug => ug.UserId == userId && ug.GroupId == groupId);
+
+            if (userGroup != null)
+                return (false, "Użytkownik już należy do tej grupy");
+
+            _context.UserGroups.Add(new UserGroup
+            {
+                UserId = userId,
+                GroupId = groupId
+            });
+
+            await _context.SaveChangesAsync();
+            return (true, "Użytkownik został dodany do grupy");
+        }
+
+        public async Task<(bool Success, string Message)> RemoveUserFromGroupAsync(string userId, int groupId)
+        {
+            var userGroup = await _context.UserGroups
+                .FirstOrDefaultAsync(ug => ug.UserId == userId && ug.GroupId == groupId);
+
+            if (userGroup == null)
+                return (false, "Użytkownik nie należy do tej grupy");
+
+            _context.UserGroups.Remove(userGroup);
+            await _context.SaveChangesAsync();
+            return (true, "Użytkownik został usunięty z grupy");
+        }
+
         private async Task<string> GenerateJwtToken(User user)
         {
             var roles = await _userManager.GetRolesAsync(user);
+            var groups = await GetUserGroupsAsync(user.Id);
+
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id),
@@ -115,6 +177,11 @@ namespace BlazorApp1.Services
             foreach (var role in roles)
             {
                 claims.Add(new Claim(ClaimTypes.Role, role));
+            }
+
+            foreach (var group in groups)
+            {
+                claims.Add(new Claim("Group", group));
             }
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtKey));
@@ -136,6 +203,7 @@ namespace BlazorApp1.Services
             public string DisplayName { get; set; } = "";
             public DateTime CreatedAt { get; set; }
             public bool IsAdmin { get; set; }
+            public List<string> Groups { get; set; } = new();
         }
-    } // <-- To jest koniec klasy AuthService
+    }
 }

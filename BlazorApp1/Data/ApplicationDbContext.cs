@@ -15,6 +15,10 @@ namespace BlazorApp1.Data
         public DbSet<Osoba> Osoby { get; set; }
         public DbSet<Plec> SlownikPlec { get; set; }
 
+        // NOWE: Tabele dla systemu grup
+        public DbSet<Group> Groups { get; set; }
+        public DbSet<UserGroup> UserGroups { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder); // WAŻNE! To musi być na początku
@@ -27,6 +31,22 @@ namespace BlazorApp1.Data
                 new Plec { Id = 2, Nazwa = "Kobieta" },
                 new Plec { Id = 3, Nazwa = "Inna" }
             );
+
+            // NOWE: Konfiguracja relacji wiele-do-wielu dla grup
+            modelBuilder.Entity<UserGroup>()
+                .HasKey(ug => new { ug.UserId, ug.GroupId });
+
+            modelBuilder.Entity<UserGroup>()
+                .HasOne(ug => ug.User)
+                .WithMany()
+                .HasForeignKey(ug => ug.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<UserGroup>()
+                .HasOne(ug => ug.Group)
+                .WithMany(g => g.UserGroups)
+                .HasForeignKey(ug => ug.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

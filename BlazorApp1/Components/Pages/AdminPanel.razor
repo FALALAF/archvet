@@ -1,36 +1,29 @@
 ﻿@page "/admin"
 @rendermode InteractiveServer
 @using BlazorApp1.Services
+@using BlazorApp1.Models
 @inject AuthService AuthService
 @inject AuthStateService AuthState
 @inject NavigationManager Navigation
 
-@if (!isInitialized)
-{
-    <p>Ładowanie...</p>
-}
-else if (!AuthState.IsAdmin)
-{
-    <div class="container mt-5">
-        <div class="alert alert-danger">
-            <h4>Brak dostępu</h4>
-            <p>Nie masz uprawnień do tej strony.</p>
-        </div>
-    </div>
-}
-else
-{
+<AuthorizeView RequireAdmin="true">
     <div class="container mt-5">
         <h2>Panel Administratora</h2>
-        <p class="text-muted">Zarządzanie użytkownikami systemu</p>
+        <p class="text-muted">Zarządzanie użytkownikami i grupami</p>
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
-            <div class="alert alert-danger">@errorMessage</div>
+            <div class="alert alert-danger alert-dismissible fade show">
+                @errorMessage
+                <button type="button" class="btn-close" @onclick="() => errorMessage = null"></button>
+            </div>
         }
         @if (!string.IsNullOrEmpty(successMessage))
         {
-            <div class="alert alert-success">@successMessage</div>
+            <div class="alert alert-success alert-dismissible fade show">
+                @successMessage
+                <button type="button" class="btn-close" @onclick="() => successMessage = null"></button>
+            </div>
         }
 
         @if (users == null)
@@ -50,6 +43,7 @@ else
                         <th>Email</th>
                         <th>Data rejestracji</th>
                         <th>Rola</th>
+                        <th>Grupy</th>
                         <th>Akcje</th>
                     </tr>
                 </thead>
@@ -71,8 +65,24 @@ else
                                 }
                             </td>
                             <td>
+                                @if (user.Groups.Any())
+                                {
+                                    @foreach (var group in user.Groups)
+                                    {
+                                        <span class="badge bg-info me-1">@group</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Brak grup</span>
+                                }
+                            </td>
+                            <td>
                                 @if (!user.IsAdmin)
                                 {
+                                    <button class="btn btn-sm btn-success" @onclick="() => ShowManageGroupsModal(user)">
+                                        Zarządzaj grupami
+                                    </button>
                                     <button class="btn btn-sm btn-warning" @onclick="() => ShowResetPasswordModal(user)">
                                         Resetuj hasło
                                     </button>
@@ -104,65 +114,72 @@ else
                     <div class="modal-body">
                         <div class="mb-3">
                             <label class="form-label">Nowe hasło:</label>
-                            <input type="password" class="form-control" @bind="newPassword" />
+                            <input type="text" @bind="newPassword" class="form-control" />
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" @onclick="CloseModal">Anuluj</button>
-                        <button type="button" class="btn btn-primary" @onclick="ResetPassword">Resetuj</button>
+                        <button class="btn btn-secondary" @onclick="CloseModal">Anuluj</button>
+                        <button class="btn btn-warning" @onclick="ResetPassword">Resetuj hasło</button>
                     </div>
                 </div>
             </div>
         </div>
     }
-}
+
+    @if (showManageGroupsModal && selectedUser != null)
+    {
+        <div class="modal show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Zarządzaj grupami: @selectedUser.DisplayName</h5>
+                        <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if (allGroups != null)
+                        {
+                            <p class="text-muted">Zaznacz grupy, do których ma należeć użytkownik:</p>
+                            @foreach (var group in allGroups)
+                            {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" 
+                                           checked="@selectedUser.Groups.Contains(group.Name)"
+                                           @onchange="e => ToggleUserGroup(selectedUser.Id, group.Id, (bool)e.Value!)" />
+                                    <label class="form-check-label">
+                                        <strong>@group.Name</strong> - @group.Description
+                                    </label>
+                                </div>
+                            }
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" @onclick="CloseModal">Zamknij</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</AuthorizeView>
 
 @code {
     private List<AuthService.UserDto>? users;
+    private List<Group>? allGroups;
+    private AuthService.UserDto? selectedUser;
     private string? errorMessage;
     private string? successMessage;
-    private bool showResetPasswordModal = false;
-    private AuthService.UserDto? selectedUser;
     private string newPassword = "";
-    private bool isInitialized = false;
-
-    [Inject]
-    private IJSRuntime JSRuntime { get; set; } = default!;
+    private bool showResetPasswordModal = false;
+    private bool showManageGroupsModal = false;
 
     protected override async Task OnInitializedAsync()
     {
-        await AuthState.InitializeAsync();
-        isInitialized = true;
-
-        if (AuthState.IsAdmin)
-        {
-            await LoadUsers();
-        }
+        await LoadData();
     }
 
-    private async Task LoadUsers()
+    private async Task LoadData()
     {
         users = await AuthService.GetAllUsersAsync();
-    }
-
-    private async Task DeleteUser(string userId)
-    {
-        if (!await JSRuntime.InvokeAsync<bool>("confirm", "Czy na pewno chcesz usunąć tego użytkownika?"))
-            return;
-
-        var result = await AuthService.DeleteUserAsync(userId);
-
-        if (result.Success)
-        {
-            successMessage = result.Message;
-            errorMessage = null;
-            await LoadUsers();
-        }
-        else
-        {
-            errorMessage = result.Message;
-            successMessage = null;
-        }
+        allGroups = await AuthService.GetAllGroupsAsync();
     }
 
     private void ShowResetPasswordModal(AuthService.UserDto user)
@@ -172,33 +189,86 @@ else
         showResetPasswordModal = true;
     }
 
+    private void ShowManageGroupsModal(AuthService.UserDto user)
+    {
+        selectedUser = user;
+        showManageGroupsModal = true;
+    }
+
     private void CloseModal()
     {
         showResetPasswordModal = false;
+        showManageGroupsModal = false;
         selectedUser = null;
         newPassword = "";
     }
 
     private async Task ResetPassword()
     {
-        if (string.IsNullOrWhiteSpace(newPassword))
+        if (selectedUser == null || string.IsNullOrWhiteSpace(newPassword))
         {
-            errorMessage = "Hasło nie może być puste";
+            errorMessage = "Wprowadź nowe hasło";
             return;
         }
 
-        var result = await AuthService.ResetPasswordAsync(selectedUser!.Id, newPassword);
-
+        var result = await AuthService.ResetPasswordAsync(selectedUser.Id, newPassword);
         if (result.Success)
         {
             successMessage = result.Message;
-            errorMessage = null;
             CloseModal();
         }
         else
         {
             errorMessage = result.Message;
-            successMessage = null;
         }
     }
+
+    private async Task DeleteUser(string userId)
+    {
+        if (!await JSRuntime.InvokeAsync<bool>("confirm", "Czy na pewno chcesz usunąć tego użytkownika?"))
+            return;
+
+        var result = await AuthService.DeleteUserAsync(userId);
+        if (result.Success)
+        {
+            successMessage = result.Message;
+            await LoadData();
+        }
+        else
+        {
+            errorMessage = result.Message;
+        }
+    }
+
+    private async Task ToggleUserGroup(string userId, int groupId, bool isChecked)
+    {
+        if (isChecked)
+        {
+            var result = await AuthService.AssignUserToGroupAsync(userId, groupId);
+            if (result.Success)
+            {
+                successMessage = result.Message;
+                await LoadData();
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+        else
+        {
+            var result = await AuthService.RemoveUserFromGroupAsync(userId, groupId);
+            if (result.Success)
+            {
+                successMessage = result.Message;
+                await LoadData();
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+    }
+
+    [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
 }

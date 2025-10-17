@@ -14,12 +14,20 @@ namespace BlazorApp1.Services
         private string? _email;
         private string? _displayName;
         private bool _isAdmin;
+        private List<string> _groups = new();
         private bool _initialized = false;
 
         public bool IsAuthenticated => !string.IsNullOrEmpty(_currentToken);
         public string? DisplayName => _displayName;
         public string? Email => _email;
         public bool IsAdmin => _isAdmin;
+        public List<string> Groups => _groups;
+
+        // Metody pomocnicze do sprawdzania grup
+        public bool IsInGroup(string groupName) => _groups.Contains(groupName);
+        public bool IsHodowca => IsInGroup("Hodowca");
+        public bool IsWeterynarz => IsInGroup("Weterynarz");
+        public bool IsStowarzyszenie => IsInGroup("Stowarzyszenie");
 
         public AuthStateService(IJSRuntime jsRuntime)
         {
@@ -65,6 +73,7 @@ namespace BlazorApp1.Services
             _email = null;
             _displayName = null;
             _isAdmin = false;
+            _groups.Clear();
 
             try
             {
@@ -84,6 +93,7 @@ namespace BlazorApp1.Services
             _email = jwtToken.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value;
             _displayName = jwtToken.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value;
             _isAdmin = jwtToken.Claims.Any(c => c.Type == ClaimTypes.Role && c.Value == "Admin");
+            _groups = jwtToken.Claims.Where(c => c.Type == "Group").Select(c => c.Value).ToList();
         }
 
         private void NotifyStateChanged() => OnChange?.Invoke();
