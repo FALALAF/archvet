@@ -1,0 +1,54 @@
+﻿@rendermode InteractiveServer
+@using BlazorApp1.Services
+@inject NavigationManager Navigation
+@inject AuthStateService AuthState
+@inject AuditService AuditService
+@implements IDisposable
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.InitializeAsync();
+        Navigation.LocationChanged += OnLocationChanged;
+
+        // Log pierwszego wejścia
+        await LogPageVisit();
+    }
+
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        await LogPageVisit();
+        StateHasChanged();
+    }
+
+    private async Task LogPageVisit()
+    {
+        if (AuthState.IsAuthenticated)
+        {
+            var currentUrl = Navigation.Uri;
+            var relativePath = new Uri(currentUrl).AbsolutePath;
+
+            // Nie loguj odwiedzin na stronach logowania/rejestracji/logów
+            if (relativePath != "/login" &&
+                relativePath != "/register" &&
+                !relativePath.StartsWith("/admin/logs"))
+            {
+                try
+                {
+                    await AuditService.LogActionAsync(
+                        AuthState.Email ?? "",
+                        AuthState.Email ?? "",
+                        "PageVisit",
+                        relativePath
+                    );
+                }
+                catch { }
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

@@ -3,6 +3,7 @@
 @using BlazorApp1.Services
 @inject AuthService AuthService
 @inject AuthStateService AuthState
+@inject AuditService AuditService
 @inject NavigationManager Navigation
 
 <div class="container mt-5">
@@ -67,7 +68,15 @@
 
         if (result.Success && result.Token != null)
         {
-            await AuthState.SetAuthenticationAsync(result.Token);  // ASYNC!
+            await AuthState.SetAuthenticationAsync(result.Token);
+
+            // LOGOWANIE AKCJI LOGIN
+            await AuditService.LogActionAsync(
+                AuthState.Email ?? "",
+                AuthState.Email ?? "",
+                "Login"
+            );
+
             Navigation.NavigateTo("/");
         }
         else

@@ -56,6 +56,7 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AuthStateService>();
+builder.Services.AddScoped<AuditService>();
 
 builder.Services.AddDbContext<HodowcaDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("hodowcaConnection")));

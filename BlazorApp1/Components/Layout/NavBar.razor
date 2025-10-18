@@ -1,6 +1,7 @@
 ﻿@rendermode InteractiveServer
 @using BlazorApp1.Services
 @inject AuthStateService AuthState
+@inject AuditService AuditService
 @inject NavigationManager Navigation
 @implements IDisposable
 
@@ -96,6 +97,16 @@
 
     private async Task Logout()
     {
+        // LOGOWANIE AKCJI LOGOUT
+        if (AuthState.IsAuthenticated)
+        {
+            await AuditService.LogActionAsync(
+                AuthState.Email ?? "",
+                AuthState.Email ?? "",
+                "Logout"
+            );
+        }
+
         await AuthState.LogoutAsync();
         Navigation.NavigateTo("/");
     }

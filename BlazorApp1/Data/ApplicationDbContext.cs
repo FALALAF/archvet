@@ -18,7 +18,7 @@ namespace BlazorApp1.Data
         // NOWE: Tabele dla systemu grup
         public DbSet<Group> Groups { get; set; }
         public DbSet<UserGroup> UserGroups { get; set; }
-
+        public DbSet<UserLog> UserLogs { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder); // WAŻNE! To musi być na początku
