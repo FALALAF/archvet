@@ -1,6 +1,7 @@
 ﻿using BlazorApp1.Data;
 using BlazorApp1.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace BlazorApp1.Services
 {
@@ -13,6 +14,7 @@ namespace BlazorApp1.Services
             _context = context;
         }
 
+        // Istniejąca metoda - logowanie akcji użytkownika
         public async Task LogActionAsync(string userId, string userEmail, string action, string? pageUrl = null)
         {
             var log = new UserLog
@@ -28,7 +30,39 @@ namespace BlazorApp1.Services
             await _context.SaveChangesAsync();
         }
 
-        public async Task<List<UserLog>> GetLogsAsync(string? userId = null, DateTime? fromDate = null, DateTime? toDate = null, string? action = null)
+        // NOWA METODA - logowanie zmian w danych
+        public async Task LogDataChangeAsync<T>(
+            string userEmail,
+            string operation,
+            string tableName,
+            string recordId,
+            T? oldValue = null,
+            T? newValue = null) where T : class
+        {
+            var log = new UserLog
+            {
+                UserId = userEmail,
+                UserEmail = userEmail,
+                Action = "DataChange",
+                Operation = operation,
+                TableName = tableName,
+                RecordId = recordId,
+                OldValue = oldValue != null ? JsonSerializer.Serialize(oldValue) : null,
+                NewValue = newValue != null ? JsonSerializer.Serialize(newValue) : null,
+                Timestamp = DateTime.Now
+            };
+
+            _context.UserLogs.Add(log);
+            await _context.SaveChangesAsync();
+        }
+
+        // Pobieranie logów z filtrami
+        public async Task<List<UserLog>> GetLogsAsync(
+            string? userId = null,
+            DateTime? fromDate = null,
+            DateTime? toDate = null,
+            string? action = null,
+            string? operation = null)
         {
             var query = _context.UserLogs.AsQueryable();
 
@@ -44,7 +78,10 @@ namespace BlazorApp1.Services
             if (!string.IsNullOrEmpty(action))
                 query = query.Where(l => l.Action == action);
 
-            return await query.OrderByDescending(l => l.Timestamp).Take(500).ToListAsync();
+            if (!string.IsNullOrEmpty(operation))
+                query = query.Where(l => l.Operation == operation);
+
+            return await query.OrderByDescending(l => l.Timestamp).Take(1000).ToListAsync();
         }
 
         public async Task<List<UserLog>> GetUserLogsAsync(string userId)
