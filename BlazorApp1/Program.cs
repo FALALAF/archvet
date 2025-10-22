@@ -1,6 +1,5 @@
 ﻿using BlazorApp1.Components;
 using BlazorApp1.Data;
-using BlazorApp1.Data.Hodowca;
 using BlazorApp1.Models;
 using BlazorApp1.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -58,9 +57,6 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AuthStateService>();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<OsobaService>();
-
-builder.Services.AddDbContext<HodowcaDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("hodowcaConnection")));
 
 var app = builder.Build();
 
