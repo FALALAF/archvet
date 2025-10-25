@@ -1,0 +1,156 @@
+﻿@page "/psy"
+@using BlazorApp1.Models
+@using BlazorApp1.Services
+@inject PiesService PiesService
+
+<h3 class="mb-3 text-2xl font-semibold">Lista psów</h3>
+
+@if (Psy == null)
+{
+    <p>Ładowanie danych...</p>
+}
+else
+{
+    <button class="btn btn-primary mb-3" @onclick="NowyPies">+ Dodaj psa</button>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Imię</th>
+                <th>Płeć</th>
+                <th>Rasa</th>
+                <th>Data urodzenia</th>
+                <th>Właściciel</th>
+                <th>Akcje</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var pies in Psy)
+            {
+                <tr>
+                    <td>@pies.Imie</td>
+                    <td>@pies.Plec</td>
+                    <td>@pies.Rasa</td>
+                    <td>@pies.DataUrodzenia.ToShortDateString()</td>
+                    <td>@pies.IdOsoby</td>
+                    <td>
+                        <button class="btn btn-sm btn-warning me-2" @onclick="() => EdytujPsa(pies)">Edytuj</button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => UsunPsa(pies.Id)">Usuń</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (EdycjaWidoczna)
+{
+    <EditForm Model="AktualnyPies" OnValidSubmit="ZapiszPsa">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="card p-3 mt-4">
+            <h4>@(AktualnyPies.Id == 0 ? "Dodaj nowego psa" : "Edytuj psa")</h4>
+
+            <div class="mb-3">
+                <label>Imię:</label>
+                <InputText class="form-control" @bind-Value="AktualnyPies.Imie" />
+            </div>
+
+            <div class="mb-3">
+                <label>Data urodzenia:</label>
+                <InputDate class="form-control" @bind-Value="AktualnyPies.DataUrodzenia" />
+            </div>
+
+            <div class="mb-3">
+                <label>Płeć (1=samiec, 2=samica):</label>
+                <InputNumber class="form-control" @bind-Value="AktualnyPies.Plec" />
+            </div>
+
+            <div class="mb-3">
+                <label>Rasa:</label>
+                <InputNumber class="form-control" @bind-Value="AktualnyPies.Rasa" />
+            </div>
+
+            <div class="mb-3">
+                <label>Numer mikroczipa:</label>
+                <InputText class="form-control" @bind-Value="AktualnyPies.NumerMikroczipa" />
+            </div>
+
+            <div class="mb-3">
+                <label>Uwagi:</label>
+                <InputTextArea class="form-control" @bind-Value="AktualnyPies.Uwagi" />
+            </div>
+
+            <button type="submit" class="btn btn-success me-2">Zapisz</button>
+            <button type="button" class="btn btn-secondary" @onclick="Anuluj">Anuluj</button>
+        </div>
+    </EditForm>
+}
+
+@code {
+
+    private List<Pies>? Psy;
+    private Pies AktualnyPies = new();
+    private bool EdycjaWidoczna = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Psy = await PiesService.GetAllAsync();
+    }
+
+    private void NowyPies()
+    {
+        AktualnyPies = new Pies
+        {
+            DataUrodzenia = DateTime.Today
+        };
+        EdycjaWidoczna = true;
+    }
+
+    private void EdytujPsa(Pies pies)
+    {
+        AktualnyPies = new Pies
+        {
+            Id = pies.Id,
+            Imie = pies.Imie,
+            Plec = pies.Plec,
+            Rasa = pies.Rasa,
+            DataUrodzenia = pies.DataUrodzenia,
+            NumerMikroczipa = pies.NumerMikroczipa,
+            Uwagi = pies.Uwagi
+        };
+        EdycjaWidoczna = true;
+    }
+
+    private async Task ZapiszPsa()
+    {
+        if (AktualnyPies.Id == 0)
+            await PiesService.AddAsync(AktualnyPies);
+        else
+            await PiesService.UpdateAsync(AktualnyPies);
+
+        Psy = await PiesService.GetAllAsync();
+        EdycjaWidoczna = false;
+    }
+
+    private async Task UsunPsa(int id)
+    {
+        if (await JsPotwierdzenie("Czy na pewno chcesz usunąć tego psa?"))
+        {
+            await PiesService.DeleteAsync(id);
+            Psy = await PiesService.GetAllAsync();
+        }
+    }
+
+    private void Anuluj()
+    {
+        EdycjaWidoczna = false;
+    }
+
+    // pomocnicza metoda (możesz ją zamienić na IJSRuntime)
+    private async Task<bool> JsPotwierdzenie(string msg)
+    {
+        return await Task.FromResult(true); // tu np. możesz użyć IJSRuntime
+    }
+}
