@@ -1,0 +1,203 @@
+@page "/hodosoby"
+@using BlazorApp1.Models
+@using Microsoft.EntityFrameworkCore
+@inject BlazorApp1.Data.ApplicationDbContext Db
+@inject NavigationManager Navigation
+
+<h3>HodOsoby — CRUD</h3>
+
+<div class="mb-3">
+    <button class="btn btn-primary" @onclick="CreateNew">Create new</button>
+    <button class="btn btn-secondary ms-2" @onclick="Reload">Reload</button>
+</div>
+
+@if (isEditing)
+{
+    <EditForm Model="editingModel" OnValidSubmit="Save">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <div class="mb-3">
+            <label class="form-label">Id</label>
+            <InputText class="form-control" @bind-Value="editingModel.IdOsobaString" disabled />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Nazwisko</label>
+            <InputText class="form-control" @bind-Value="editingModel.Nazwisko" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Imiê</label>
+            <InputText class="form-control" @bind-Value="editingModel.Imie" />
+        </div>
+
+        <button class="btn btn-success" type="submit">Save</button>
+        <button class="btn btn-secondary ms-2" type="button" @onclick="Cancel">Cancel</button>
+    </EditForm>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>IdOsoba</th>
+                <th>Nazwisko</th>
+                <th>Imiê</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (items is null)
+            {
+                <tr><td colspan="4">Loading...</td></tr>
+            }
+            else if (!items.Any())
+            {
+                <tr><td colspan="4">No records</td></tr>
+            }
+            else
+            {
+                @foreach (var it in items)
+                {
+                    <tr>
+                        <td>@it.IdOsoba</td>
+                        <td>@it.Nazwisko</td>
+                        <td>@it.Imie</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" @onclick="() => Edit(it.IdOsoba)">Edit</button>
+                            <button class="btn btn-sm btn-danger ms-2" @onclick="() => ConfirmDelete(it.IdOsoba)">Delete</button>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+}
+
+@if (deleteId is not null)
+{
+    <div class="alert alert-warning">
+        Delete record with Id <strong>@deleteId</strong>?
+        <button class="btn btn-danger ms-2" @onclick="DeleteConfirmed">Yes, delete</button>
+        <button class="btn btn-secondary ms-2" @onclick="() => deleteId = null">Cancel</button>
+    </div>
+}
+
+@code {
+    // Local lightweight view model to bind Id as string for readonly presentation
+    class EditViewModel
+    {
+        public decimal IdOsoba { get; set; }
+        public string IdOsobaString => IdOsoba == 0 ? "(new)" : IdOsoba.ToString();
+        public string? Nazwisko { get; set; }
+        public string? Imie { get; set; }
+    }
+
+    List<HodOsoby>? items;
+    bool isEditing;
+    EditViewModel editingModel = new();
+    decimal? deleteId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadItems();
+    }
+
+    async Task LoadItems()
+    {
+        // Use Set<T>() to avoid relying on a specific DbSet property name
+        items = await Db.Set<HodOsoby>()
+                        .AsNoTracking()
+                        .OrderBy(x => x.IdOsoba)
+                        .ToListAsync();
+    }
+
+    void CreateNew()
+    {
+        isEditing = true;
+        editingModel = new EditViewModel { IdOsoba = 0, Nazwisko = string.Empty, Imie = string.Empty };
+    }
+
+    async Task Edit(decimal id)
+    {
+        var entity = await Db.Set<HodOsoby>().FindAsync(id);
+        if (entity is null)
+        {
+            // entity not found (concurrent delete?) — reload list
+            await LoadItems();
+            return;
+        }
+
+        editingModel = new EditViewModel
+        {
+            IdOsoba = entity.IdOsoba,
+            Nazwisko = entity.Nazwisko,
+            Imie = entity.Imie
+        };
+        isEditing = true;
+    }
+
+    void Cancel()
+    {
+        isEditing = false;
+        editingModel = new EditViewModel();
+    }
+
+    async Task Save()
+    {
+        if (editingModel.IdOsoba == 0)
+        {
+            // create new
+            var newEntity = new HodOsoby
+            {
+                Nazwisko = editingModel.Nazwisko,
+                Imie = editingModel.Imie
+            };
+            Db.Set<HodOsoby>().Add(newEntity);
+            await Db.SaveChangesAsync();
+        }
+        else
+        {
+            // update existing
+            var entity = await Db.Set<HodOsoby>().FindAsync(editingModel.IdOsoba);
+            if (entity is null)
+            {
+                // not found -> reload
+                await LoadItems();
+                isEditing = false;
+                return;
+            }
+            entity.Nazwisko = editingModel.Nazwisko;
+            entity.Imie = editingModel.Imie;
+            Db.Set<HodOsoby>().Update(entity);
+            await Db.SaveChangesAsync();
+        }
+
+        isEditing = false;
+        await LoadItems();
+    }
+
+    void ConfirmDelete(decimal id)
+    {
+        deleteId = id;
+    }
+
+    async Task DeleteConfirmed()
+    {
+        if (deleteId is null) return;
+        var entity = await Db.Set<HodOsoby>().FindAsync(deleteId.Value);
+        if (entity != null)
+        {
+            Db.Set<HodOsoby>().Remove(entity);
+            await Db.SaveChangesAsync();
+        }
+        deleteId = null;
+        await LoadItems();
+    }
+
+    async Task Reload()
+    {
+        await LoadItems();
+        StateHasChanged();
+    }
+}
