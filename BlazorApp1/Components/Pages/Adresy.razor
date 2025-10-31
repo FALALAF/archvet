@@ -1,0 +1,325 @@
+﻿@page "/hodadres"
+@page "/hodadres/{idAdres:decimal}"
+@using BlazorApp1.Models
+@using BlazorApp1.Data
+@using BlazorApp1.Services
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContext DbContext
+@inject AuditService AuditService
+@inject AuthStateService AuthState
+@rendermode InteractiveServer
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+<PageTitle>Zarządzanie Adresami</PageTitle>
+
+<h3>Zarządzanie Adresami</h3>
+
+<div class="container mt-4">
+
+    <!-- Formularz dodawania / edycji -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5>@(editingAdres != null ? "Edytuj adres" : "Dodaj nowy adres")</h5>
+        </div>
+        <div class="card-body">
+            <EditForm Model="@currentAdres" OnSubmit="@SaveAdres">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Typ adresu:</label>
+                        <InputText class="form-control" @bind-Value="currentAdres.TypAdresu" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Państwo:</label>
+                        <InputText class="form-control" @bind-Value="currentAdres.Panstwo" />
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Miejscowość:</label>
+                        <InputText class="form-control" @bind-Value="currentAdres.Miejscowosc" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Adres:</label>
+                        <InputText class="form-control" @bind-Value="currentAdres.Adres" />
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Email:</label>
+                        <InputText class="form-control" @bind-Value="currentAdres.EMail" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">WWW:</label>
+                        <InputText class="form-control" @bind-Value="currentAdres.Www" />
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Telefon:</label>
+                        <InputText class="form-control" @bind-Value="currentAdres.Telefon" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Mobile:</label>
+                        <InputText class="form-control" @bind-Value="currentAdres.Mobile" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Osoba:</label>
+                    <InputSelect class="form-select" @bind-Value="currentAdres.HodOsobyIdOsoba">
+                        <option value="0">-- wybierz osobę --</option>
+                        @foreach (var o in osoby)
+                        {
+                            <option value="@o.IdOsoba">@($"{o.Imie} {o.Nazwisko}")</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-primary">
+                        @(editingAdres != null ? "💾 Zapisz zmiany" : "➕ Dodaj")
+                    </button>
+                    @if (editingAdres != null)
+                    {
+                        <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Anuluj</button>
+                    }
+                </div>
+            </EditForm>
+        </div>
+    </div>
+
+    <!-- Lista adresów -->
+    <div class="card">
+        <div class="card-header">
+            <h5>Lista adresów</h5>
+        </div>
+        <div class="card-body">
+            @if (adresy == null)
+            {
+                <p><em>Ładowanie...</em></p>
+            }
+            else if (!adresy.Any())
+            {
+                <p>Brak adresów w bazie danych.</p>
+            }
+            else
+            {
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Typ</th>
+                            <th>Miejscowość</th>
+                            <th>Adres</th>
+                            <th>Osoba</th>
+                            <th>Telefon</th>
+                            <th>Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var adres in adresy)
+                        {
+                            <tr>
+                                <td>@adres.TypAdresu</td>
+                                <td>@adres.Miejscowosc</td>
+                                <td>@adres.Adres</td>
+                                <td>@osoby.FirstOrDefault(o => o.IdOsoba == adres.HodOsobyIdOsoba)?.Imie @osoby.FirstOrDefault(o => o.IdOsoba == adres.HodOsobyIdOsoba)?.Nazwisko</td>
+                                <td>@adres.Telefon</td>
+                                <td>
+                                    <button class="btn btn-sm btn-warning me-2" @onclick="() => EditAdres(adres)" title="Edytuj">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" @onclick="() => DeleteAdres((int)adres.IdAdres)" title="Usuń">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<HodAdre>? adresy;
+    private List<HodOsoby> osoby = new();
+    private HodAdre currentAdres = new();
+    private HodAdre? editingAdres = null;
+    [Parameter]
+    public decimal? idAdres { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDane();
+    }
+
+    private async Task LoadDane()
+    {
+        osoby = await DbContext.HodOsobies.ToListAsync();
+        adresy = await DbContext.HodAdres.ToListAsync();
+
+        // Dodaj nazwę osoby do wyświetlania
+        foreach (var adr in adresy)
+        {
+            var osoba = osoby.FirstOrDefault(o => o.IdOsoba == adr.HodOsobyIdOsoba);
+            adr.GetType().GetProperty("OsobaNazwa")?.SetValue(adr, osoba != null ? $"{osoba.Imie} {osoba.Nazwisko}" : "");
+        }
+    }
+    protected override async Task OnParametersSetAsync()
+    {
+        if (idAdres.HasValue)
+        {
+            var adres = await DbContext.HodAdres.FirstOrDefaultAsync(a => a.IdAdres == idAdres.Value);
+            if (adres != null)
+            {
+                currentAdres = adres;
+                editingAdres = adres;
+            }
+        }
+    }
+
+    private async Task SaveAdres()
+    {
+        try
+        {
+            if (!AuthState.IsAuthenticated)
+            {
+                Console.WriteLine("Użytkownik nie jest zalogowany!");
+                return;
+            }
+
+            if (editingAdres != null)
+            {
+                var oldData = await DbContext.HodAdres.AsNoTracking()
+                    .FirstOrDefaultAsync(a => a.IdAdres == editingAdres.IdAdres);
+
+                var toUpdate = await DbContext.HodAdres.FindAsync(editingAdres.IdAdres);
+                if (toUpdate != null)
+                {
+                    toUpdate.TypAdresu = currentAdres.TypAdresu;
+                    toUpdate.Panstwo = currentAdres.Panstwo;
+                    toUpdate.Miejscowosc = currentAdres.Miejscowosc;
+                    toUpdate.Adres = currentAdres.Adres;
+                    toUpdate.EMail = currentAdres.EMail;
+                    toUpdate.Www = currentAdres.Www;
+                    toUpdate.Telefon = currentAdres.Telefon;
+                    toUpdate.Mobile = currentAdres.Mobile;
+                    toUpdate.HodOsobyIdOsoba = currentAdres.HodOsobyIdOsoba;
+                    await DbContext.SaveChangesAsync();
+
+                    var newData = await DbContext.HodAdres.AsNoTracking()
+                        .FirstOrDefaultAsync(a => a.IdAdres == editingAdres.IdAdres);
+
+                    await AuditService.LogDataChangeAsync(
+                        userEmail: AuthState.Email!,
+                        operation: "UPDATE",
+                        tableName: "HodAdre",
+                        recordId: editingAdres.IdAdres.ToString(),
+                        oldValue: oldData,
+                        newValue: newData
+                    );
+                }
+            }
+            else
+            {
+                DbContext.HodAdres.Add(currentAdres);
+                await DbContext.SaveChangesAsync();
+
+                var newData = await DbContext.HodAdres.AsNoTracking()
+                    .FirstOrDefaultAsync(a => a.IdAdres == currentAdres.IdAdres);
+
+                await AuditService.LogDataChangeAsync(
+                    userEmail: AuthState.Email!,
+                    operation: "INSERT",
+                    tableName: "HodAdre",
+                    recordId: currentAdres.IdAdres.ToString(),
+                    oldValue: (HodAdre?)null,
+                    newValue: newData
+                );
+            }
+
+            currentAdres = new HodAdre();
+            editingAdres = null;
+            await LoadDane();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Błąd podczas zapisu: {ex.Message}");
+        }
+    }
+
+    private void EditAdres(HodAdre adres)
+    {
+        editingAdres = adres;
+        currentAdres = new HodAdre
+        {
+            IdAdres = adres.IdAdres,
+            TypAdresu = adres.TypAdresu,
+            Panstwo = adres.Panstwo,
+            Miejscowosc = adres.Miejscowosc,
+            Adres = adres.Adres,
+            EMail = adres.EMail,
+            Www = adres.Www,
+            Telefon = adres.Telefon,
+            Mobile = adres.Mobile,
+            HodOsobyIdOsoba = adres.HodOsobyIdOsoba,
+            IdOrganizacji = adres.IdOrganizacji,
+            Tabela = adres.Tabela
+        };
+    }
+
+    private void CancelEdit()
+    {
+        editingAdres = null;
+        currentAdres = new HodAdre();
+    }
+
+    private async Task DeleteAdres(int id)
+    {
+        try
+        {
+            if (!AuthState.IsAuthenticated)
+            {
+                Console.WriteLine("Użytkownik nie jest zalogowany!");
+                return;
+            }
+
+            var oldData = await DbContext.HodAdres.AsNoTracking()
+                .FirstOrDefaultAsync(a => a.IdAdres == id);
+
+            if (oldData != null)
+            {
+                var toDelete = await DbContext.HodAdres.FindAsync(id);
+                if (toDelete != null)
+                {
+                    DbContext.HodAdres.Remove(toDelete);
+                    await DbContext.SaveChangesAsync();
+
+                    await AuditService.LogDataChangeAsync(
+                        userEmail: AuthState.Email!,
+                        operation: "DELETE",
+                        tableName: "HodAdre",
+                        recordId: id.ToString(),
+                        oldValue: oldData,
+                        newValue: (HodAdre?)null
+                    );
+
+                    await LoadDane();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Błąd podczas usuwania: {ex.Message}");
+        }
+    }
+}

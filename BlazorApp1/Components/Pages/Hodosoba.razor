@@ -85,6 +85,10 @@
                                     <button class="btn btn-sm btn-warning me-2" @onclick="() => EditOsoba(osoba)" title="Edytuj">
                                         <i class="bi bi-pencil"></i>
                                     </button>
+                                    <button class="btn btn-sm btn-info" @onclick="() => ShowAdresy(osoba)" title="Pokaż adresy">
+                                        <i class="bi bi-geo-alt"></i>
+                                    </button>
+
                                     <button class="btn btn-sm btn-danger" @onclick="() => DeleteOsoba((int)osoba.IdOsoba)" title="Usuń">
                                         <i class="bi bi-trash"></i>
                                     </button>
@@ -93,6 +97,66 @@
                         }
                     </tbody>
                 </table>
+                @if (pokazAdresy && wybranaOsoba != null)
+                {
+                    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+                        <div class="modal-dialog modal-lg">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Adresy osoby: @wybranaOsoba.Imie @wybranaOsoba.Nazwisko</h5>
+                                    <button type="button" class="btn-close" @onclick="ZamknijAdresy"></button>
+                                </div>
+                                <div class="modal-body">
+                                    @if (adresyOsoby == null)
+                                    {
+                                        <p><em>Ładowanie...</em></p>
+                                    }
+                                    else if (!adresyOsoby.Any())
+                                    {
+                                        <p>Brak adresów przypisanych do tej osoby.</p>
+                                    }
+                                    else
+                                    {
+                                        <table class="table table-bordered">
+                                            <thead>
+                                                <tr>
+                                                    <th>Typ adresu</th>
+                                                    <th>Kraj</th>
+                                                    <th>Miejscowość</th>
+                                                    <th>Adres</th>
+                                                    <th>Email</th>
+                                                    <th>Telefon</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var adr in adresyOsoby)
+                                                {
+                                                    <tr>
+                                                        <td>@adr.TypAdresu</td>
+                                                        <td>@adr.Panstwo</td>
+                                                        <td>@adr.Miejscowosc</td>
+                                                        <td>@adr.Adres</td>
+                                                        <td>@adr.EMail</td>
+                                                        <td>@adr.Telefon</td>
+                                                        <td>
+                                                            <button class="btn btn-sm btn-warning" @onclick="() => EditAdres(adr.IdAdres)">
+                                                                <i class="bi bi-pencil"></i> Edytuj
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    }
+                                </div>
+                                <div class="modal-footer">
+                                    <button class="btn btn-secondary" @onclick="ZamknijAdresy">Zamknij</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
             }
         </div>
     </div>
@@ -238,4 +302,43 @@
             Console.WriteLine($"Błąd podczas usuwania: {ex.Message}");
         }
     }
+    // 🔹 Zmienna kontrolująca modal
+    private bool pokazAdresy = false;
+
+    // 🔹 Osoba, której adresy są pokazywane
+    private HodOsoby? wybranaOsoba;
+
+    // 🔹 Lista adresów przypisanych do tej osoby
+    private List<HodAdre> adresyOsoby = new();
+
+    // 🔹 Pokazanie modala z adresami
+    private async Task ShowAdresy(HodOsoby osoba)
+    {
+        wybranaOsoba = osoba;
+        pokazAdresy = true;
+
+        // Wczytaj adresy z bazy danych (po ID osoby)
+        adresyOsoby = await DbContext.HodAdres
+            .Where(a => a.HodOsobyIdOsoba == osoba.IdOsoba)
+            .ToListAsync();
+
+        StateHasChanged();
+    }
+    [Inject] private NavigationManager NavManager { get; set; } = default!;
+
+    private void EditAdres(decimal id)
+    {
+        pokazAdresy = false; // zamknij modal
+        NavManager.NavigateTo($"/hodadres/{id}");
+    }
+
+
+    // 🔹 Zamknięcie modala
+    private void ZamknijAdresy()
+    {
+        pokazAdresy = false;
+        wybranaOsoba = null;
+        adresyOsoby.Clear();
+    }
+
 }
