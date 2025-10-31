@@ -1,0 +1,124 @@
+﻿@page "/hodpies/create"
+@using Microsoft.EntityFrameworkCore
+@using BlazorApp1.Models
+@inject IDbContextFactory<BlazorApp1.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Create</PageTitle>
+
+<h1>Create</h1>
+
+<h2>HodPy</h2>
+<hr />
+<div class="row">
+    <div class="col-md-4">
+        <EditForm method="post" Model="HodPy" OnValidSubmit="AddHodPy" FormName="create" Enhance>
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert"/>
+            <div class="mb-3">
+                <label for="nazwa" class="form-label">Nazwa:</label> 
+                <InputText id="nazwa" @bind-Value="HodPy.Nazwa" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.Nazwa" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="dataurodzenia" class="form-label">DataUrodzenia:</label> 
+                <InputDate id="dataurodzenia" @bind-Value="HodPy.DataUrodzenia" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.DataUrodzenia" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="masc" class="form-label">Masc:</label> 
+                <InputText id="masc" @bind-Value="HodPy.Masc" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.Masc" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="nrrodowodu" class="form-label">NrRodowodu:</label> 
+                <InputText id="nrrodowodu" @bind-Value="HodPy.NrRodowodu" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.NrRodowodu" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="rejoddzialowa" class="form-label">RejOddzialowa:</label> 
+                <InputText id="rejoddzialowa" @bind-Value="HodPy.RejOddzialowa" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.RejOddzialowa" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="hodpiesidpsa" class="form-label">HodPiesIdPsa:</label> 
+                <InputNumber id="hodpiesidpsa" @bind-Value="HodPy.HodPiesIdPsa" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.HodPiesIdPsa" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="hodpiesidpsa2" class="form-label">HodPiesIdPsa2:</label> 
+                <InputNumber id="hodpiesidpsa2" @bind-Value="HodPy.HodPiesIdPsa2" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.HodPiesIdPsa2" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="hodhodowlaidhodowli" class="form-label">HodHodowlaIdHodowli:</label> 
+                <InputNumber id="hodhodowlaidhodowli" @bind-Value="HodPy.HodHodowlaIdHodowli" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.HodHodowlaIdHodowli" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="plecdonotuse" class="form-label">PlecDonotuse:</label> 
+                <InputText id="plecdonotuse" @bind-Value="HodPy.PlecDonotuse" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.PlecDonotuse" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="typokrywywlosowej" class="form-label">TypOkrywyWlosowej:</label> 
+                <InputText id="typokrywywlosowej" @bind-Value="HodPy.TypOkrywyWlosowej" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.TypOkrywyWlosowej" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="rodzajmikroczipu" class="form-label">RodzajMikroczipu:</label> 
+                <InputText id="rodzajmikroczipu" @bind-Value="HodPy.RodzajMikroczipu" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.RodzajMikroczipu" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="numermikroczipu" class="form-label">NumerMikroczipu:</label> 
+                <InputText id="numermikroczipu" @bind-Value="HodPy.NumerMikroczipu" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.NumerMikroczipu" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="datawszczepienia" class="form-label">DataWszczepienia:</label> 
+                <InputDate id="datawszczepienia" @bind-Value="HodPy.DataWszczepienia" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.DataWszczepienia" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="umiejscowienie" class="form-label">Umiejscowienie:</label> 
+                <InputText id="umiejscowienie" @bind-Value="HodPy.Umiejscowienie" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.Umiejscowienie" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="numertatuazu" class="form-label">NumerTatuazu:</label> 
+                <InputText id="numertatuazu" @bind-Value="HodPy.NumerTatuazu" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.NumerTatuazu" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="datatatuazu" class="form-label">DataTatuazu:</label> 
+                <InputDate id="datatatuazu" @bind-Value="HodPy.DataTatuazu" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.DataTatuazu" class="text-danger" /> 
+            </div>        
+            <div class="mb-3">
+                <label for="hodrasyidrasy" class="form-label">HodRasyIdRasy:</label> 
+                <InputNumber id="hodrasyidrasy" @bind-Value="HodPy.HodRasyIdRasy" class="form-control" /> 
+                <ValidationMessage For="() => HodPy.HodRasyIdRasy" class="text-danger" /> 
+            </div>        
+            <button type="submit" class="btn btn-primary">Create</button>
+        </EditForm>
+    </div>
+</div>
+
+<div>
+    <a href="/hodpies">Back to List</a>
+</div>
+
+@code {
+    [SupplyParameterFromForm]
+    private HodPy HodPy { get; set; } = new();
+
+    // To protect from overposting attacks, see https://learn.microsoft.com/aspnet/core/blazor/forms/#mitigate-overposting-attacks.
+    private async Task AddHodPy()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.HodPies.Add(HodPy);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/hodpies");
+    }
+}

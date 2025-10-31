@@ -1,0 +1,52 @@
+﻿@page "/hodpies"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using BlazorApp1.Models
+@using BlazorApp1.Data
+@implements IAsyncDisposable
+@inject IDbContextFactory<BlazorApp1.Data.ApplicationDbContext> DbFactory
+
+<PageTitle>Index</PageTitle>
+
+<h1>Index</h1>
+
+<p>
+    <a href="hodpies/create">Create New</a>
+</p>
+
+<QuickGrid Class="table" Items="context.HodPies">
+    <PropertyColumn Property="hodpy => hodpy.Nazwa" />
+    <PropertyColumn Property="hodpy => hodpy.DataUrodzenia" />
+    <PropertyColumn Property="hodpy => hodpy.Masc" />
+    <PropertyColumn Property="hodpy => hodpy.NrRodowodu" />
+    <PropertyColumn Property="hodpy => hodpy.RejOddzialowa" />
+    <PropertyColumn Property="hodpy => hodpy.HodPiesIdPsa" />
+    <PropertyColumn Property="hodpy => hodpy.HodPiesIdPsa2" />
+    <PropertyColumn Property="hodpy => hodpy.HodHodowlaIdHodowli" />
+    <PropertyColumn Property="hodpy => hodpy.PlecDonotuse" />
+    <PropertyColumn Property="hodpy => hodpy.TypOkrywyWlosowej" />
+    <PropertyColumn Property="hodpy => hodpy.RodzajMikroczipu" />
+    <PropertyColumn Property="hodpy => hodpy.NumerMikroczipu" />
+    <PropertyColumn Property="hodpy => hodpy.DataWszczepienia" />
+    <PropertyColumn Property="hodpy => hodpy.Umiejscowienie" />
+    <PropertyColumn Property="hodpy => hodpy.NumerTatuazu" />
+    <PropertyColumn Property="hodpy => hodpy.DataTatuazu" />
+    <PropertyColumn Property="hodpy => hodpy.HodRasyIdRasy" />
+
+    <TemplateColumn Context="hodpy">
+        <a href="@($"hodpies/edit?idpsa={hodpy.IdPsa}")">Edit</a> |
+        <a href="@($"hodpies/details?idpsa={hodpy.IdPsa}")">Details</a> |
+        <a href="@($"hodpies/delete?idpsa={hodpy.IdPsa}")">Delete</a>
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    private ApplicationDbContext context = default!;
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+    }
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

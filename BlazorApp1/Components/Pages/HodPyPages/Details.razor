@@ -1,0 +1,78 @@
+﻿@page "/hodpies/details"
+@using Microsoft.EntityFrameworkCore
+@using BlazorApp1.Models
+@inject IDbContextFactory<BlazorApp1.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Details</PageTitle>
+
+<h1>Details</h1>
+
+<div>
+    <h2>HodPy</h2>
+    <hr />
+    @if (hodpy is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Nazwa</dt>
+            <dd class="col-sm-10">@hodpy.Nazwa</dd>
+            <dt class="col-sm-2">DataUrodzenia</dt>
+            <dd class="col-sm-10">@hodpy.DataUrodzenia</dd>
+            <dt class="col-sm-2">Masc</dt>
+            <dd class="col-sm-10">@hodpy.Masc</dd>
+            <dt class="col-sm-2">NrRodowodu</dt>
+            <dd class="col-sm-10">@hodpy.NrRodowodu</dd>
+            <dt class="col-sm-2">RejOddzialowa</dt>
+            <dd class="col-sm-10">@hodpy.RejOddzialowa</dd>
+            <dt class="col-sm-2">HodPiesIdPsa</dt>
+            <dd class="col-sm-10">@hodpy.HodPiesIdPsa</dd>
+            <dt class="col-sm-2">HodPiesIdPsa2</dt>
+            <dd class="col-sm-10">@hodpy.HodPiesIdPsa2</dd>
+            <dt class="col-sm-2">HodHodowlaIdHodowli</dt>
+            <dd class="col-sm-10">@hodpy.HodHodowlaIdHodowli</dd>
+            <dt class="col-sm-2">PlecDonotuse</dt>
+            <dd class="col-sm-10">@hodpy.PlecDonotuse</dd>
+            <dt class="col-sm-2">TypOkrywyWlosowej</dt>
+            <dd class="col-sm-10">@hodpy.TypOkrywyWlosowej</dd>
+            <dt class="col-sm-2">RodzajMikroczipu</dt>
+            <dd class="col-sm-10">@hodpy.RodzajMikroczipu</dd>
+            <dt class="col-sm-2">NumerMikroczipu</dt>
+            <dd class="col-sm-10">@hodpy.NumerMikroczipu</dd>
+            <dt class="col-sm-2">DataWszczepienia</dt>
+            <dd class="col-sm-10">@hodpy.DataWszczepienia</dd>
+            <dt class="col-sm-2">Umiejscowienie</dt>
+            <dd class="col-sm-10">@hodpy.Umiejscowienie</dd>
+            <dt class="col-sm-2">NumerTatuazu</dt>
+            <dd class="col-sm-10">@hodpy.NumerTatuazu</dd>
+            <dt class="col-sm-2">DataTatuazu</dt>
+            <dd class="col-sm-10">@hodpy.DataTatuazu</dd>
+            <dt class="col-sm-2">HodRasyIdRasy</dt>
+            <dd class="col-sm-10">@hodpy.HodRasyIdRasy</dd>
+        </dl>
+        <div>
+            <a href="@($"/hodpies/edit?idpsa={hodpy.IdPsa}")">Edit</a> |
+            <a href="@($"/hodpies")">Back to List</a>
+        </div>
+    }
+</div>
+
+@code {
+    private HodPy? hodpy;
+
+    [SupplyParameterFromQuery]
+    private decimal IdPsa { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        hodpy = await context.HodPies.FirstOrDefaultAsync(m => m.IdPsa == IdPsa);
+
+        if (hodpy is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+}

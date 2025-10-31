@@ -1,0 +1,25 @@
+﻿@page "/weterynarz"
+@rendermode InteractiveServer
+@using BlazorApp1.Services
+
+<AuthorizeView RequireGroup="Weterynarz">
+    <div class="container mt-5">
+        <h2>🩺 Panel Weterynarza</h2>
+        <p class="text-muted">Witaj w panelu dla weterynarzy!</p>
+        
+        <div class="alert alert-success">
+            <h4>✅ Masz dostęp do tej strony!</h4>
+            <p>Należysz do grupy: <strong>Weterynarz</strong></p>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5>Wizyty weterynaryjne</h5>
+            </div>
+            <div class="card-body">
+                <p>Tutaj będą Twoje wizyty...</p>
+                <button class="btn btn-primary">Dodaj wizytę</button>
+            </div>
+        </div>
+    </div>
+</AuthorizeView>

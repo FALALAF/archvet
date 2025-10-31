@@ -1,0 +1,95 @@
+﻿@page "/hodhodowlas/edit"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using BlazorApp1.Models
+@inject IDbContextFactory<BlazorApp1.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<PageTitle>Edit</PageTitle>
+
+<h1>Edit HodHodowla</h1>
+<hr />
+
+@if (isLoading)
+{
+    <p><em>Loading...</em></p>
+}
+else if (notFound)
+{
+    <p><em>Not found</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label for="nazwa" class="form-label">Nazwa:</label>
+                <input id="nazwa" class="form-control" @bind="editModel.Nazwa" />
+            </div>
+
+            <button type="button" class="btn btn-primary" @onclick="Save">Save</button>
+
+            <div class="mt-3">
+                <strong>DEBUG:</strong>
+                <div>Id = @editModel.IdHodowli</div>
+                <div>Nazwa = @editModel.Nazwa</div>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="mt-4">
+    <a href="/hodhodowlas">Back to List</a>
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    private decimal IdHodowli { get; set; }
+
+    private HodHodowla? HodHodowla { get; set; }
+    private HodHodowla editModel = new();
+    private bool isLoading = true;
+    private bool notFound = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        HodHodowla = await context.HodHodowlas.FirstOrDefaultAsync(m => m.IdHodowli == IdHodowli);
+
+        if (HodHodowla is null)
+        {
+            notFound = true;
+            isLoading = false;
+            return;
+        }
+
+        editModel = new HodHodowla
+        {
+            IdHodowli = HodHodowla.IdHodowli,
+            Nazwa = HodHodowla.Nazwa
+        };
+
+        isLoading = false;
+    }
+
+    private async Task Save()
+    {
+        Console.WriteLine($"DEBUG Save: Id={editModel.IdHodowli}, Nazwa='{editModel.Nazwa}'");
+        await JS.InvokeVoidAsync("console.log", $"DEBUG (browser): Nazwa='{editModel.Nazwa}'");
+
+        using var context = DbFactory.CreateDbContext();
+        var entity = await context.HodHodowlas.FirstOrDefaultAsync(h => h.IdHodowli == editModel.IdHodowli);
+
+        if (entity is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+            return;
+        }
+
+        entity.Nazwa = editModel.Nazwa;
+        await context.SaveChangesAsync();
+
+        NavigationManager.NavigateTo("/hodhodowlas");
+    }
+}

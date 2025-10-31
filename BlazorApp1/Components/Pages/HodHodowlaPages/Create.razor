@@ -1,0 +1,45 @@
+﻿@page "/hodhodowlas/create"
+@using Microsoft.EntityFrameworkCore
+@using BlazorApp1.Models
+@inject IDbContextFactory<BlazorApp1.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Create</PageTitle>
+
+<h1>Create</h1>
+
+<h2>HodHodowla</h2>
+<hr />
+<div class="row">
+    <div class="col-md-4">
+        <EditForm Model="@HodHodowla" OnValidSubmit="AddHodHodowla" FormName="create" Enhance>
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert" />
+
+            <div class="mb-3">
+                <label for="nazwa" class="form-label">Nazwa:</label>
+                <InputText id="nazwa" @bind-Value="HodHodowla.Nazwa" class="form-control" />
+                <ValidationMessage For="() => HodHodowla.Nazwa" class="text-danger" />
+            </div>
+
+            <button type="submit" class="btn btn-primary">Create</button>
+        </EditForm>
+    </div>
+</div>
+
+<div>
+    <a href="/hodhodowlas">Back to List</a>
+</div>
+
+@code {
+    // zwykła właściwość — bez SupplyParameterFromForm (niepotrzebne w Blazor)
+    private HodHodowla HodHodowla { get; set; } = new();
+
+    private async Task AddHodHodowla()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.HodHodowlas.Add(HodHodowla);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/hodhodowlas");
+    }
+}

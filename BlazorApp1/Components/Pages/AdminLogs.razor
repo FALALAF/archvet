@@ -1,0 +1,353 @@
+﻿@page "/admin/logs"
+@rendermode InteractiveServer
+@using BlazorApp1.Services
+@using BlazorApp1.Models
+@using System.Text.Json
+@inject AuditService AuditService
+@inject AuthStateService AuthState
+@inject NavigationManager Navigation
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+@if (!isInitialized)
+{
+    <p>Ładowanie...</p>
+}
+else if (!AuthState.IsAdmin)
+{
+    <div class="container mt-5">
+        <div class="alert alert-danger">
+            <h4>Brak dostępu</h4>
+            <p>Nie masz uprawnień do tej strony.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="container-fluid mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1">Dziennik Systemowy</h2>
+                <p class="text-muted mb-0">Historia aktywności użytkowników i zmian w danych</p>
+            </div>
+        </div>
+
+        <!-- Filtry -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Od daty:</label>
+                        <input type="date" class="form-control form-control-sm" @bind="fromDate" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Do daty:</label>
+                        <input type="date" class="form-control form-control-sm" @bind="toDate" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Typ akcji:</label>
+                        <select class="form-select form-select-sm" @bind="selectedAction">
+                            <option value="">Wszystkie</option>
+                            <option value="Login">Logowanie</option>
+                            <option value="Logout">Wylogowanie</option>
+                            <option value="PageVisit">Odwiedziny strony</option>
+                            <option value="DataChange">Zmiany w danych</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Operacja:</label>
+                        <select class="form-select form-select-sm" @bind="selectedOperation" disabled="@(selectedAction != "DataChange")">
+                            <option value="">Wszystkie</option>
+                            <option value="INSERT">Dodanie</option>
+                            <option value="UPDATE">Edycja</option>
+                            <option value="DELETE">Usunięcie</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Email użytkownika:</label>
+                        <input type="text" class="form-control form-control-sm" @bind="userEmail" placeholder="user@example.com" />
+                    </div>
+                    <div class="col-md-2 d-flex flex-column">
+                        <label class="form-label small mb-1">&nbsp;</label>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-primary" @onclick="LoadLogs">
+                                <i class="bi bi-filter"></i> Filtruj
+                            </button>
+                            <button class="btn btn-outline-secondary" @onclick="ClearFilters">
+                                <i class="bi bi-x"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (logs == null)
+        {
+            <div class="text-center py-5">
+                <div class="spinner-border" role="status">
+                    <span class="visually-hidden">Ładowanie...</span>
+                </div>
+            </div>
+        }
+        else if (logs.Count == 0)
+        {
+            <div class="alert alert-info">
+                <i class="bi bi-info-circle"></i> Brak logów spełniających kryteria wyszukiwania.
+            </div>
+        }
+        else
+        {
+            <div class="card">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center py-2">
+                    <span><i class="bi bi-list-check"></i> Znaleziono: <strong>@logs.Count</strong> rekordów</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm mb-0" style="table-layout: fixed; width: 100%;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 140px;">Data i czas</th>
+                                    <th style="width: 250px;">Użytkownik</th>
+                                    <th style="width: 140px;">Akcja</th>
+                                    <th style="width: 140px;">Szczegóły</th>
+                                    <th style="width: 80px;" class="text-center">Opcje</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var log in logs)
+                                {
+                                    <tr>
+                                        <td class="align-middle">
+                                            <div style="line-height: 1.2;">
+                                                <small class="text-muted">@log.Timestamp.ToString("dd.MM.yyyy")</small><br />
+                                                <strong>@log.Timestamp.ToString("HH:mm:ss")</strong>
+                                            </div>
+                                        </td>
+                                        <td class="align-middle" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                            <i class="bi bi-person-circle text-muted"></i> @log.UserEmail
+                                        </td>
+                                        <td class="align-middle">
+                                            @if (log.Action == "Login")
+                                            {
+                                                <span class="badge bg-success">
+                                                    <i class="bi bi-box-arrow-in-right"></i> Login
+                                                </span>
+                                            }
+                                            else if (log.Action == "Logout")
+                                            {
+                                                <span class="badge bg-warning text-dark">
+                                                    <i class="bi bi-box-arrow-left"></i> Logout
+                                                </span>
+                                            }
+                                            else if (log.Action == "PageVisit")
+                                            {
+                                                <span class="badge bg-info">
+                                                    <i class="bi bi-eye"></i> Odwiedziny
+                                                </span>
+                                            }
+                                            else if (log.Action == "DataChange")
+                                            {
+                                                @if (log.Operation == "INSERT")
+                                                {
+                                                    <span class="badge bg-primary">
+                                                        <i class="bi bi-plus-circle"></i> Dodanie
+                                                    </span>
+                                                }
+                                                else if (log.Operation == "UPDATE")
+                                                {
+                                                    <span class="badge bg-secondary">
+                                                        <i class="bi bi-pencil"></i> Edycja
+                                                    </span>
+                                                }
+                                                else if (log.Operation == "DELETE")
+                                                {
+                                                    <span class="badge bg-danger">
+                                                        <i class="bi bi-trash"></i> Usunięcie
+                                                    </span>
+                                                }
+                                            }
+                                        </td>
+                                        <td class="align-middle" style="overflow: hidden; text-overflow: ellipsis;">
+                                            @if (log.Action == "PageVisit")
+                                            {
+                                                <code class="small">@log.PageUrl</code>
+                                            }
+                                            else if (log.Action == "DataChange")
+                                            {
+                                                <div class="small">
+                                                    <strong>Tabela:</strong> @log.TableName &nbsp;
+                                                    <strong>ID:</strong> @log.RecordId
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">-</span>
+                                            }
+                                        </td>
+                                        <td class="align-middle text-center">
+                                            @if (log.Action == "DataChange")
+                                            {
+                                                <button class="btn btn-sm btn-outline-primary"
+                                                        @onclick="() => ShowDetails(log)">
+                                                    <i class="bi bi-eye"></i>
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @* Modal ze szczegółami *@
+    @if (showDetailsModal && selectedLog != null)
+    {
+        <div class="modal show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.6);">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-light">
+                        <h5 class="modal-title">
+                            <i class="bi bi-file-text"></i> Szczegóły zmiany - @selectedLog.TableName [ID: @selectedLog.RecordId]
+                        </h5>
+                        <button type="button" class="btn-close" @onclick="CloseDetailsModal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <small class="text-muted">Użytkownik:</small><br />
+                                <strong>@selectedLog.UserEmail</strong>
+                            </div>
+                            <div class="col-md-4">
+                                <small class="text-muted">Data i czas:</small><br />
+                                <strong>@selectedLog.Timestamp.ToString("dd.MM.yyyy HH:mm:ss")</strong>
+                            </div>
+                            <div class="col-md-4">
+                                <small class="text-muted">Operacja:</small><br />
+                                @if (selectedLog.Operation == "INSERT")
+                                {
+                                    <span class="badge bg-primary">Dodanie nowego rekordu</span>
+                                }
+                                else if (selectedLog.Operation == "UPDATE")
+                                {
+                                    <span class="badge bg-secondary">Edycja rekordu</span>
+                                }
+                                else if (selectedLog.Operation == "DELETE")
+                                {
+                                    <span class="badge bg-danger">Usunięcie rekordu</span>
+                                }
+                            </div>
+                        </div>
+
+                        <hr />
+
+                        @if (selectedLog.Operation == "INSERT")
+                        {
+                            <h6 class="text-success"><i class="bi bi-plus-circle"></i> Dodany rekord:</h6>
+                            <pre class="bg-light p-3 rounded border">@FormatJson(selectedLog.NewValue)</pre>
+                        }
+                        else if (selectedLog.Operation == "DELETE")
+                        {
+                            <h6 class="text-danger"><i class="bi bi-trash"></i> Usunięty rekord:</h6>
+                            <pre class="bg-light p-3 rounded border">@FormatJson(selectedLog.OldValue)</pre>
+                        }
+                        else if (selectedLog.Operation == "UPDATE")
+                        {
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6 class="text-danger"><i class="bi bi-arrow-left-circle"></i> Przed zmianą:</h6>
+                                    <pre class="bg-light p-3 rounded border" style="max-height: 400px; overflow-y: auto; font-size: 0.85rem;">@FormatJson(selectedLog.OldValue)</pre>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6 class="text-success"><i class="bi bi-arrow-right-circle"></i> Po zmianie:</h6>
+                                    <pre class="bg-light p-3 rounded border" style="max-height: 400px; overflow-y: auto; font-size: 0.85rem;">@FormatJson(selectedLog.NewValue)</pre>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="CloseDetailsModal">
+                            <i class="bi bi-x-circle"></i> Zamknij
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<UserLog>? logs;
+    private bool isInitialized = false;
+    private DateTime? fromDate;
+    private DateTime? toDate;
+    private string? selectedAction;
+    private string? selectedOperation;
+    private string? userEmail;
+    private bool showDetailsModal = false;
+    private UserLog? selectedLog;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.InitializeAsync();
+        isInitialized = true;
+
+        if (AuthState.IsAdmin)
+        {
+            await LoadLogs();
+        }
+    }
+
+    private async Task LoadLogs()
+    {
+        logs = await AuditService.GetLogsAsync(
+            userId: userEmail,
+            fromDate: fromDate,
+            toDate: toDate,
+            action: selectedAction,
+            operation: selectedOperation
+        );
+    }
+
+    private void ClearFilters()
+    {
+        fromDate = null;
+        toDate = null;
+        selectedAction = null;
+        selectedOperation = null;
+        userEmail = null;
+        StateHasChanged();
+    }
+
+    private void ShowDetails(UserLog log)
+    {
+        selectedLog = log;
+        showDetailsModal = true;
+    }
+
+    private void CloseDetailsModal()
+    {
+        showDetailsModal = false;
+        selectedLog = null;
+    }
+
+    private string FormatJson(string? json)
+    {
+        if (string.IsNullOrEmpty(json))
+            return "Brak danych";
+
+        try
+        {
+            var jsonDoc = JsonDocument.Parse(json);
+            return JsonSerializer.Serialize(jsonDoc, new JsonSerializerOptions { WriteIndented = true });
+        }
+        catch
+        {
+            return json;
+        }
+    }
+}

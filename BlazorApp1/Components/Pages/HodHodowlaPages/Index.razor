@@ -1,0 +1,36 @@
+﻿@page "/hodhodowlas"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using BlazorApp1.Models
+@using BlazorApp1.Data
+@implements IAsyncDisposable
+@inject IDbContextFactory<BlazorApp1.Data.ApplicationDbContext> DbFactory
+
+<PageTitle>Index</PageTitle>
+
+<h1>Index</h1>
+
+<p>
+    <a href="hodhodowlas/create">Create New</a>
+</p>
+
+<QuickGrid Class="table" Items="context.HodHodowlas">
+    <PropertyColumn Property="hodhodowla => hodhodowla.Nazwa" />
+
+    <TemplateColumn Context="hodhodowla">
+        <a href="@($"hodhodowlas/edit?idhodowli={hodhodowla.IdHodowli}")">Edit</a> |
+        <a href="@($"hodhodowlas/details?idhodowli={hodhodowla.IdHodowli}")">Details</a> |
+        <a href="@($"hodhodowlas/delete?idhodowli={hodhodowla.IdHodowli}")">Delete</a>
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    private ApplicationDbContext context = default!;
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+    }
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

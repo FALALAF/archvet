@@ -1,0 +1,241 @@
+﻿@page "/hodosoba"
+@using BlazorApp1.Models
+@using BlazorApp1.Data
+@using BlazorApp1.Services
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContext DbContext
+@inject AuditService AuditService
+@inject AuthStateService AuthState
+@rendermode InteractiveServer
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+<PageTitle>Zarządzanie HodOsobami</PageTitle>
+
+<h3>Zarządzanie HodOsobami</h3>
+
+<div class="container mt-4">
+
+    <!-- Formularz dodawania / edycji -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5>@(editingOsoba != null ? "Edytuj osobę" : "Dodaj nową osobę")</h5>
+        </div>
+        <div class="card-body">
+            <EditForm Model="@currentOsoba" OnSubmit="@SaveOsoba">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="mb-3">
+                    <label class="form-label">Imię:</label>
+                    <InputText class="form-control" @bind-Value="currentOsoba.Imie" />
+                    <ValidationMessage For="@(() => currentOsoba.Imie)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Nazwisko:</label>
+                    <InputText class="form-control" @bind-Value="currentOsoba.Nazwisko" />
+                    <ValidationMessage For="@(() => currentOsoba.Nazwisko)" />
+                </div>
+
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-primary">
+                        @(editingOsoba != null ? "💾 Zapisz zmiany" : "➕ Dodaj")
+                    </button>
+                    @if (editingOsoba != null)
+                    {
+                        <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Anuluj</button>
+                    }
+                </div>
+            </EditForm>
+        </div>
+    </div>
+
+    <!-- Lista osób -->
+    <div class="card">
+        <div class="card-header">
+            <h5>Lista osób</h5>
+        </div>
+        <div class="card-body">
+            @if (osoby == null)
+            {
+                <p><em>Ładowanie...</em></p>
+            }
+            else if (!osoby.Any())
+            {
+                <p>Brak osób w bazie danych.</p>
+            }
+            else
+            {
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Imię</th>
+                            <th>Nazwisko</th>
+                            <th>Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var osoba in osoby)
+                        {
+                            <tr>
+                                <td>@osoba.Imie</td>
+                                <td>@osoba.Nazwisko</td>
+                                <td>
+                                    <button class="btn btn-sm btn-warning me-2" @onclick="() => EditOsoba(osoba)" title="Edytuj">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" @onclick="() => DeleteOsoba((int)osoba.IdOsoba)" title="Usuń">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<HodOsoby>? osoby;
+    private HodOsoby currentOsoba = new();
+    private HodOsoby? editingOsoba = null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadOsoby();
+    }
+
+    private async Task LoadOsoby()
+    {
+        osoby = await DbContext.HodOsobies.ToListAsync();
+    }
+
+    private async Task SaveOsoba()
+    {
+        try
+        {
+            if (!AuthState.IsAuthenticated)
+            {
+                Console.WriteLine("Użytkownik nie jest zalogowany!");
+                return;
+            }
+
+            if (editingOsoba != null)
+            {
+                // Edycja istniejącego rekordu
+                var oldData = await DbContext.HodOsobies.AsNoTracking()
+                    .FirstOrDefaultAsync(o => o.IdOsoba == editingOsoba.IdOsoba);
+
+                var osobaToUpdate = await DbContext.HodOsobies.FindAsync(editingOsoba.IdOsoba);
+                if (osobaToUpdate != null)
+                {
+                    osobaToUpdate.Imie = currentOsoba.Imie;
+                    osobaToUpdate.Nazwisko = currentOsoba.Nazwisko;
+                    await DbContext.SaveChangesAsync();
+
+                    var newData = await DbContext.HodOsobies.AsNoTracking()
+                        .FirstOrDefaultAsync(o => o.IdOsoba == editingOsoba.IdOsoba);
+
+                    await AuditService.LogDataChangeAsync(
+                        userEmail: AuthState.Email!,
+                        operation: "UPDATE",
+                        tableName: "HodOsoby",
+                        recordId: editingOsoba.IdOsoba.ToString(),
+                        oldValue: oldData,
+                        newValue: newData
+                    );
+                }
+            }
+            else
+            {
+                // Dodawanie nowej osoby
+                if (!string.IsNullOrWhiteSpace(currentOsoba.Imie) || !string.IsNullOrWhiteSpace(currentOsoba.Nazwisko))
+                {
+                    DbContext.HodOsobies.Add(currentOsoba);
+                    await DbContext.SaveChangesAsync();
+
+                    var newData = await DbContext.HodOsobies.AsNoTracking()
+                        .FirstOrDefaultAsync(o => o.IdOsoba == currentOsoba.IdOsoba);
+
+                    await AuditService.LogDataChangeAsync(
+                        userEmail: AuthState.Email!,
+                        operation: "INSERT",
+                        tableName: "HodOsoby",
+                        recordId: currentOsoba.IdOsoba.ToString(),
+                        oldValue: (HodOsoby?)null,
+                        newValue: newData
+                    );
+                }
+            }
+
+            currentOsoba = new HodOsoby();
+            editingOsoba = null;
+            await LoadOsoby();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Błąd podczas zapisu: {ex.Message}");
+        }
+    }
+
+    private void EditOsoba(HodOsoby osoba)
+    {
+        editingOsoba = osoba;
+        currentOsoba = new HodOsoby
+        {
+            IdOsoba = osoba.IdOsoba,
+            Imie = osoba.Imie,
+            Nazwisko = osoba.Nazwisko
+        };
+    }
+
+    private void CancelEdit()
+    {
+        editingOsoba = null;
+        currentOsoba = new HodOsoby();
+    }
+
+    private async Task DeleteOsoba(int id)
+    {
+        try
+        {
+            if (!AuthState.IsAuthenticated)
+            {
+                Console.WriteLine("Użytkownik nie jest zalogowany!");
+                return;
+            }
+
+            var osoba = await DbContext.HodOsobies.AsNoTracking()
+                .FirstOrDefaultAsync(o => o.IdOsoba == id);
+
+            if (osoba != null)
+            {
+                var toDelete = await DbContext.HodOsobies.FindAsync(id);
+                if (toDelete != null)
+                {
+                    DbContext.HodOsobies.Remove(toDelete);
+                    await DbContext.SaveChangesAsync();
+
+                    await AuditService.LogDataChangeAsync(
+                        userEmail: AuthState.Email!,
+                        operation: "DELETE",
+                        tableName: "HodOsoby",
+                        recordId: id.ToString(),
+                        oldValue: osoba,
+                        newValue: (HodOsoby?)null
+                    );
+
+                    await LoadOsoby();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Błąd podczas usuwania: {ex.Message}");
+        }
+    }
+}

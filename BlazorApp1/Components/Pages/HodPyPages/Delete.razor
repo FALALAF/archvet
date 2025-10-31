@@ -1,0 +1,119 @@
+﻿@page "/hodpies/delete"
+@using Microsoft.EntityFrameworkCore
+@using BlazorApp1.Models
+@inject IDbContextFactory<BlazorApp1.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Delete</PageTitle>
+
+<h1>Delete</h1>
+
+<p>Are you sure you want to delete this?</p>
+<div>
+    <h2>HodPy</h2>
+    <hr />
+    @if (hodpy is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Nazwa</dt>
+            <dd class="col-sm-10">@hodpy.Nazwa</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">DataUrodzenia</dt>
+            <dd class="col-sm-10">@hodpy.DataUrodzenia</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Masc</dt>
+            <dd class="col-sm-10">@hodpy.Masc</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">NrRodowodu</dt>
+            <dd class="col-sm-10">@hodpy.NrRodowodu</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">RejOddzialowa</dt>
+            <dd class="col-sm-10">@hodpy.RejOddzialowa</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">HodPiesIdPsa</dt>
+            <dd class="col-sm-10">@hodpy.HodPiesIdPsa</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">HodPiesIdPsa2</dt>
+            <dd class="col-sm-10">@hodpy.HodPiesIdPsa2</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">HodHodowlaIdHodowli</dt>
+            <dd class="col-sm-10">@hodpy.HodHodowlaIdHodowli</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">PlecDonotuse</dt>
+            <dd class="col-sm-10">@hodpy.PlecDonotuse</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">TypOkrywyWlosowej</dt>
+            <dd class="col-sm-10">@hodpy.TypOkrywyWlosowej</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">RodzajMikroczipu</dt>
+            <dd class="col-sm-10">@hodpy.RodzajMikroczipu</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">NumerMikroczipu</dt>
+            <dd class="col-sm-10">@hodpy.NumerMikroczipu</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">DataWszczepienia</dt>
+            <dd class="col-sm-10">@hodpy.DataWszczepienia</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Umiejscowienie</dt>
+            <dd class="col-sm-10">@hodpy.Umiejscowienie</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">NumerTatuazu</dt>
+            <dd class="col-sm-10">@hodpy.NumerTatuazu</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">DataTatuazu</dt>
+            <dd class="col-sm-10">@hodpy.DataTatuazu</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">HodRasyIdRasy</dt>
+            <dd class="col-sm-10">@hodpy.HodRasyIdRasy</dd>
+        </dl>
+        <EditForm method="post" Model="hodpy" OnValidSubmit="DeleteHodPy" FormName="delete" Enhance>
+            <button type="submit" class="btn btn-danger" disabled="@(hodpy is null)">Delete</button> |
+            <a href="/hodpies">Back to List</a>
+        </EditForm>
+    }
+</div>
+
+@code {
+    private HodPy? hodpy;
+
+    [SupplyParameterFromQuery]
+    private decimal IdPsa { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        hodpy = await context.HodPies.FirstOrDefaultAsync(m => m.IdPsa == IdPsa);
+
+        if (hodpy is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+
+    private async Task DeleteHodPy()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.HodPies.Remove(hodpy!);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/hodpies");
+    }
+}
